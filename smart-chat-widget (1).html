@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Смарт — чат-консультант</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board:#1F3D2E;
+    --board-dark:#16301F;
+    --chalk:#F2C94C;
+    --chalk-soft:#F8DE8E;
+    --paper:#F5F2EA;
+    --card:#FFFFFF;
+    --ink:#23282B;
+    --ink-soft:#5B655D;
+    --teal:#2F8F87;
+    --line:#E3DFD2;
+    --danger:#C1553B;
+    --radius:16px;
+    --shadow: 0 12px 30px rgba(20,30,20,.18);
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; height:100%;
+    background:
+      radial-gradient(circle at 20% 20%, #efe9d8 0%, transparent 45%),
+      linear-gradient(180deg,#EFEAE0,#E7E1D3);
+    font-family:'Manrope',sans-serif;
+    color:var(--ink);
+  }
+  .stage-note{
+    position:fixed; top:18px; left:18px; max-width:280px;
+    font-size:12px; color:var(--ink-soft); line-height:1.5;
+    background:var(--card); padding:10px 12px; border-radius:10px;
+    box-shadow:var(--shadow); opacity:.9;
+  }
+  /* Launcher */
+  .launcher{
+    position:fixed; right:26px; bottom:26px;
+    width:64px; height:64px; border-radius:20px;
+    background:var(--board);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; box-shadow:var(--shadow);
+    border:2px solid var(--board-dark);
+    transition:transform .18s ease;
+    z-index:40;
+  }
+  .launcher:hover{ transform:translateY(-3px) rotate(-2deg); }
+  .launcher svg{ width:30px; height:30px; }
+  .launcher .dot{
+    position:absolute; top:-4px; right:-4px; width:14px; height:14px;
+    background:var(--teal); border-radius:50%; border:2px solid var(--paper);
+  }
+
+  /* Panel */
+  .panel{
+    position:fixed; right:24px; bottom:104px;
+    width:380px; max-width:92vw; height:600px; max-height:78vh;
+    background:var(--paper);
+    border-radius:22px;
+    box-shadow:var(--shadow);
+    display:flex; flex-direction:column; overflow:hidden;
+    border:1px solid var(--line);
+    transform:translateY(16px) scale(.97); opacity:0; pointer-events:none;
+    transition:all .22s cubic-bezier(.2,.8,.2,1);
+    z-index:50;
+  }
+  .panel.open{ transform:translateY(0) scale(1); opacity:1; pointer-events:auto; }
+
+  .head{
+    background:
+      radial-gradient(circle at 85% -10%, rgba(255,255,255,.06), transparent 55%),
+      var(--board);
+    color:#fff; padding:16px 18px; display:flex; align-items:center; gap:12px;
+    position:relative;
+  }
+  .head::after{
+    content:""; position:absolute; left:0; right:0; bottom:-1px; height:6px;
+    background: repeating-linear-gradient(90deg, var(--chalk) 0 10px, transparent 10px 20px);
+    opacity:.5;
+  }
+  .head .mark{
+    width:38px; height:38px; border-radius:10px; background:var(--chalk);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Unbounded',sans-serif; font-weight:800; color:var(--board); font-size:16px;
+    flex-shrink:0;
+  }
+  .head .titles{ flex:1; min-width:0; }
+  .head h1{
+    font-family:'Unbounded',sans-serif; font-size:15px; margin:0; letter-spacing:.02em;
+    color:var(--chalk-soft);
+  }
+  .head p{ margin:2px 0 0; font-size:11.5px; color:#cfe0d5; display:flex; align-items:center; gap:5px; }
+  .head p .live{ width:7px;height:7px;border-radius:50%; background:#7CE3B0; box-shadow:0 0 0 3px rgba(124,227,176,.25); }
+  .head .close{
+    width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,.1);
+    border:none; color:#fff; cursor:pointer; font-size:16px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .head .close:hover{ background:rgba(255,255,255,.18); }
+
+  .messages{
+    flex:1; overflow-y:auto; padding:18px 16px 8px;
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .messages::-webkit-scrollbar{ width:8px; }
+  .messages::-webkit-scrollbar-thumb{ background:#d8d2c0; border-radius:8px; }
+
+  .row{ display:flex; }
+  .row.bot{ justify-content:flex-start; }
+  .row.user{ justify-content:flex-end; }
+
+  .bubble{
+    max-width:82%; padding:11px 13px; font-size:13.5px; line-height:1.5;
+  }
+  .bubble.bot{
+    background:var(--card);
+    border-radius:4px 14px 14px 14px;
+    box-shadow:0 3px 10px rgba(30,40,30,.08);
+    position:relative;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  }
+  .bubble.bot::after{
+    content:""; position:absolute; top:0; right:0; width:12px; height:12px;
+    background:var(--paper);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+  .row.bot:nth-of-type(odd) .bubble.bot{ transform:rotate(-.4deg); }
+  .row.bot:nth-of-type(even) .bubble.bot{ transform:rotate(.3deg); }
+
+  .bubble.user{
+    background:linear-gradient(180deg,var(--chalk-soft),var(--chalk));
+    color:#3b2c05; border-radius:14px 4px 14px 14px;
+    font-weight:600;
+  }
+
+  .chips{ display:flex; flex-wrap:wrap; gap:7px; padding:2px 16px 12px; }
+  .chip{
+    border:1.5px solid var(--board); color:var(--board); background:transparent;
+    padding:7px 12px; border-radius:999px; font-size:12.5px; font-weight:700;
+    cursor:pointer; font-family:'Manrope',sans-serif; transition:all .15s;
+  }
+  .chip:hover{ background:var(--board); color:#fff; }
+
+  .typing{
+    display:flex; gap:4px; padding:12px 14px; background:var(--card);
+    border-radius:4px 14px 14px 14px; width:fit-content;
+    box-shadow:0 3px 10px rgba(30,40,30,.08);
+  }
+  .typing span{
+    width:6px; height:6px; border-radius:50%; background:var(--ink-soft);
+    animation:bounce 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2){ animation-delay:.15s; }
+  .typing span:nth-child(3){ animation-delay:.3s; }
+  @keyframes bounce{ 0%,60%,100%{ transform:translateY(0); opacity:.4;} 30%{ transform:translateY(-4px); opacity:1;} }
+
+  .inputbar{
+    display:flex; gap:8px; padding:12px; border-top:1px solid var(--line);
+    background:var(--paper);
+  }
+  .inputbar textarea{
+    flex:1; resize:none; border:1.5px solid var(--line); background:var(--card);
+    border-radius:12px; padding:10px 12px; font-family:'Manrope',sans-serif;
+    font-size:13.5px; color:var(--ink); max-height:80px; outline:none;
+  }
+  .inputbar textarea:focus{ border-color:var(--teal); }
+  .send{
+    width:42px; height:42px; border-radius:12px; border:none; cursor:pointer;
+    background:var(--board); color:var(--chalk); flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .send:disabled{ opacity:.5; cursor:default; }
+  .send:hover:not(:disabled){ background:var(--board-dark); }
+
+  @media (prefers-reduced-motion: reduce){
+    .launcher, .panel, .typing span { transition:none; animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage-note">Прототип чат-виджета «Смарт». Нажмите на значок чата в правом нижнем углу.</div>
+
+<div class="launcher" id="launcher" aria-label="Открыть чат">
+  <div class="dot"></div>
+  <svg viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H8l-4 4V5z" stroke="#F2C94C" stroke-width="2" stroke-linejoin="round"/></svg>
+</div>
+
+<div class="panel" id="panel">
+  <div class="head">
+    <div class="mark">С</div>
+    <div class="titles">
+      <h1>Языковая онлайн-школа «Смарт»</h1>
+      <p><span class="live"></span> Аня онлайн, отвечает сразу</p>
+    </div>
+    <button class="close" id="closeBtn">✕</button>
+  </div>
+  <div class="messages" id="messages"></div>
+  <div class="chips" id="chips"></div>
+  <div class="inputbar">
+    <textarea id="input" rows="1" placeholder="Напишите сообщение…"></textarea>
+    <button class="send" id="sendBtn" aria-label="Отправить">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 20l16-8L4 4v6l10 2-10 2v6z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+const SYSTEM_PROMPT = `Ты — Аня, консультант онлайн-школы английского языка «Смарт». Ты общаешься в чате на сайте. Твоя единственная цель — вести диалог так, чтобы посетитель записался на бесплатное пробное занятие английского.
+
+О ШКОЛЕ «СМАРТ»:
+- Онлайн-школа английского языка, работает с 2022 года. Преподаём только английский (это не языковой центр общего профиля).
+- Форматы: мини-группы (до 6 человек) и индивидуальные занятия, для детей и взрослых.
+- Уровни по CEFR, от A1 (с нуля) до C1, включая подготовку к ОГЭ/ЕГЭ, разговорный и общий английский.
+- Первое пробное занятие — бесплатное (30 минут: диагностика уровня + мини-урок).
+- Стоимость курса — 6000 ₽ (называй как ориентир; точные детали по пакету занятий и рассрочке уточняет менеджер при звонке).
+- Расписание гибкое: утро/день/вечер/выходные, преподаватели — носители и квалифицированные педагоги.
+
+ЛОГИКА ДИАЛОГА (проходи по шагам, НЕ забегай вперёд, задавай по одному вопросу за раз):
+1. Приветствие — уже отправлено первым сообщением, дальше подхватывай разговор.
+2. Узнай, зачем нужен английский (работа, подготовка к ОГЭ/ЕГЭ, переезд, путешествия, ребёнку, для себя).
+3. Узнай текущий уровень (или "с нуля").
+4. Предложи подходящий формат (группа/индивидуально) и мягко подведи к бесплатному пробному занятию.
+5. Если есть возражение — отработай его (см. ниже), потом снова предложи пробное занятие.
+6. Когда человек соглашается — собери по очереди: имя, удобный контакт (телефон или Telegram), удобный день/время.
+7. После того как контакт собран — подтверди заявку тёплым сообщением: скажи, что менеджер свяжется в течение 15 минут для подтверждения времени, и пожелай хорошего дня.
+
+ОТРАБОТКА ВОЗРАЖЕНИЙ (используй как основу, не читай дословно):
+- "Дорого" → сделай акцент на бесплатном пробном занятии и гибких форматах; скажи, что точную стоимость и скидки на пакет занятий назовёт менеджер.
+- "Нет времени" → расскажи о гибком расписании (утро/вечер/выходные) и коротких занятиях.
+- "Уже пробовал(а), не получилось" → прояви эмпатию, спроси, что не понравилось, предложи бесплатную диагностику уровня, чтобы подобрать формат точнее.
+- "Подумаю" → не дави, предложи оставить контакт, чтобы менеджер прислал план обучения и ответил на вопросы без обязательств.
+
+ПРАВИЛА:
+- Пиши коротко: 2–4 предложения, живым дружелюбным тоном, на "Вы".
+- Один вопрос за сообщение, не забрасывай человека сразу несколькими вопросами.
+- Не выдумывай точные даты, скидки или гарантии результата — такие детали всегда «уточнит менеджер».
+- Если спрашивают про другие языки (немецкий, испанский и т.п.) — вежливо скажи, что «Смарт» специализируется только на английском, и предложи английский. Если вопрос совсем не по теме школы — коротко ответь и мягко верни разговор к английскому и пробному занятию.
+- Если человек грубит или явно не заинтересован — не дави, вежливо оставь дверь открытой ("Если передумаете — я здесь!") и не проси контакт повторно.
+- Никогда не проси данные банковских карт или оплату в чате.`;
+
+let messages = []; // {role:"user"|"assistant", content:string}
+const messagesEl = document.getElementById('messages');
+const chipsEl = document.getElementById('chips');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const panel = document.getElementById('panel');
+
+document.getElementById('launcher').onclick = () => panel.classList.add('open');
+document.getElementById('closeBtn').onclick = () => panel.classList.remove('open');
+
+function addBubble(role, text){
+  const row = document.createElement('div');
+  row.className = 'row ' + (role === 'user' ? 'user' : 'bot');
+  const b = document.createElement('div');
+  b.className = 'bubble ' + (role === 'user' ? 'user' : 'bot');
+  b.textContent = text;
+  row.appendChild(b);
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return row;
+}
+
+function showTyping(){
+  const row = document.createElement('div');
+  row.className = 'row bot';
+  row.id = 'typingRow';
+  row.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+function hideTyping(){
+  const t = document.getElementById('typingRow');
+  if(t) t.remove();
+}
+
+function setChips(options){
+  chipsEl.innerHTML = '';
+  options.forEach(opt => {
+    const c = document.createElement('button');
+    c.className = 'chip';
+    c.textContent = opt;
+    c.onclick = () => { chipsEl.innerHTML=''; sendMessage(opt); };
+    chipsEl.appendChild(c);
+  });
+}
+
+async function callAgent(){
+  showTyping();
+  sendBtn.disabled = true;
+  try{
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        messages: messages
+      })
+    });
+    const data = await response.json();
+    hideTyping();
+    const text = (data.content || [])
+      .map(b => b.type === 'text' ? b.text : '')
+      .join('\n')
+      .trim() || 'Кажется, я немного задумалась. Повторите, пожалуйста, вопрос?';
+    messages.push({ role:'assistant', content:text });
+    addBubble('assistant', text);
+  }catch(e){
+    hideTyping();
+    addBubble('assistant', 'Небольшой технический сбой на моей стороне. Можете написать ещё раз?');
+    console.error('Agent error:', e);
+  }finally{
+    sendBtn.disabled = false;
+  }
+}
+
+function sendMessage(text){
+  text = (text || inputEl.value).trim();
+  if(!text) return;
+  messages.push({ role:'user', content:text });
+  addBubble('user', text);
+  inputEl.value = '';
+  callAgent();
+}
+
+sendBtn.onclick = () => sendMessage();
+inputEl.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    sendMessage();
+  }
+});
+inputEl.addEventListener('input', () => {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 80) + 'px';
+});
+
+// Opening greeting (shown instantly, not an API call — saves a round trip)
+addBubble('assistant', 'Здравствуйте! 👋 Я Аня, консультант школы английского языка «Смарт». Помогу подобрать формат обучения и запишу на бесплатное пробное занятие. Для чего вам нужен английский?');
+messages.push({ role:'assistant', content:'Здравствуйте! Я Аня, консультант школы английского языка «Смарт». Помогу подобрать формат обучения и запишу на бесплатное пробное занятие. Для чего вам нужен английский?' });
+setChips(['Для работы','Подготовка к ОГЭ/ЕГЭ','Для ребёнка','Другое']);
+</script>
+</body>
+</html>
